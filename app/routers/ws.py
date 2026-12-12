@@ -1,28 +1,16 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from jose import JWTError, jwt
 
-from app.config import settings
+from app.security import decode_access_token
+from app.services.realtime import clients
 
 router = APIRouter()
-clients: set[WebSocket] = set()
-
-
-async def broadcast():
-    for ws in list(clients):
-        try:
-            await ws.send_json({"type": "live_changed"})
-        except Exception:
-            clients.discard(ws)
 
 
 @router.websocket("/ws/live")
 async def ws_live(ws: WebSocket, token: str):
-    try:
-        data = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
-    except JWTError:
-        await ws.close(code=1008)
-        return
-    if data.get("role") not in ("COORDONATOR", "CONDUCERE"):
+    """Coordonatorul și conducerea primesc {"type": "live_changed"} după orice modificare."""
+    data = decode_access_token(token)
+    if not data or data.get("role") not in ("COORDONATOR", "CONDUCERE"):
         await ws.close(code=1008)
         return
 
@@ -30,6 +18,8 @@ async def ws_live(ws: WebSocket, token: str):
     clients.add(ws)
     try:
         while True:
-            await ws.receive_text()
+            await ws.receive_text()  # ping-urile clientului țin conexiunea deschisă
     except WebSocketDisconnect:
+        pass
+    finally:
         clients.discard(ws)
