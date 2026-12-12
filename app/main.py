@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers import (auth, live, reports, schedule, schedule_import,
                          sessions, ws)
 
+from app.routers import admin, appointments, exceptions
+
 app = FastAPI(title="AAT Backend")
 
 app.add_middleware(
@@ -20,6 +22,9 @@ app.include_router(schedule_import.router)
 app.include_router(live.router)
 app.include_router(ws.router)
 app.include_router(reports.router)
+app.include_router(appointments.router)
+app.include_router(exceptions.router)
+app.include_router(admin.router)
 
 
 @app.get("/")
