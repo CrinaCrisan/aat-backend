@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.routers import sessions
+
 
 app = FastAPI(title="AAT Backend")
 
@@ -10,6 +12,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(sessions.router)
 @app.get("/health")
 def health():
     return {"ok": True}
