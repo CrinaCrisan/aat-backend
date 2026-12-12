@@ -6,11 +6,13 @@ from app.routers import (auth, live, reports, schedule, schedule_import,
 
 from app.routers import admin, appointments, exceptions
 
+from app.routers import day
+
 app = FastAPI(title="AAT Backend")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # îl restrângem mai târziu la domeniul frontend-ului
+    allow_origins=["*"],  # il restrângem mai târziu la domeniul frontend-ului
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -25,6 +27,7 @@ app.include_router(reports.router)
 app.include_router(appointments.router)
 app.include_router(exceptions.router)
 app.include_router(admin.router)
+app.include_router(day.router)
 
 
 @app.get("/")
