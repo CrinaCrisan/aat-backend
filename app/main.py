@@ -12,7 +12,11 @@ app = FastAPI(title="AAT Backend")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # il restrângem mai târziu la domeniul frontend-ului
+    allow_origins=[
+        "http://localhost:3000",
+        "https://aat-zg99.onrender.com",
+        "https://aat-tracker.onrender.com",
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
