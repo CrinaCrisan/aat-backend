@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.routers import sessions
+
 
 from app.routers import auth, schedule
 
@@ -12,6 +14,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(sessions.router)
 app.include_router(auth.router)
 app.include_router(schedule.router)
 
@@ -24,3 +27,4 @@ def root():
 @app.get("/health")
 def health():
     return {"ok": True}
+
