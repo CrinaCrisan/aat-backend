@@ -1,99 +1,50 @@
-# AAT Backend – tracker ședințe de terapie
+# AAT Tracker – frontend
 
-API FastAPI + PostgreSQL pentru Asociația Autism Transilvania (Code & Cookies 2026, Tema 1).
-Frontend: [aat-tracker](https://github.com/elizaconstantin/aat-tracker).
+Aplicație web responsive (telefon și calculator) pentru urmărirea ședințelor de terapie la
+Asociația Autism Transilvania. Next.js 16 + Tailwind. Backend: [aat-backend](https://github.com/CrinaCrisan/aat-backend).
 
 ## Rulare locală
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env        # completează DATABASE_URL și SECRET_KEY
-uvicorn app.main:app --reload --port 8000
+npm install
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ```
 
-La pornire aplicația:
+Fără `NEXT_PUBLIC_API_URL`, aplicația folosește `http://<același host>:8000` (merge și de pe telefon,
+în aceeași rețea). Pe Render, `NEXT_PUBLIC_API_URL` trebuie setat la URL-ul backend-ului **înainte de build**.
 
-1. **aplică singură migrările** lipsă (`alembic upgrade head`, cu lock Postgres) – pe Render nu e nevoie de pași separați;
-2. **dacă baza nu are niciun utilizator**, încarcă datele demo (conturi, regulile din „Reguli demo”, orarul din „Demo 10 copii” până la finalul lunii).
+Conturi demo (parola `parola123`): `coordonator@aat.ro`, `conducere@aat.ro`, `terapeut.aa@aat.ro`,
+`terapeut.l@aat.ro`, `terapeut.s@aat.ro`.
 
-Date demo manual (idempotent, nu dublează nimic):
+## Pagini
 
-```bash
-python seed.py               # conturi + reguli + orarul lunii curente
-python seed.py --azi vineri  # în plus pune orarul de vineri pe data de azi (util în weekend)
-```
-
-Conturi demo (parola `parola123`): `coordonator@aat.ro`, `conducere@aat.ro`,
-`terapeut.aa@aat.ro` (A.A.), `terapeut.l@aat.ro` (L.), `terapeut.s@aat.ro` (Ș.).
-
-### Variabile de mediu
-
-| Variabilă | Implicit | Rol |
+| Rol | Pagină | Ce face |
 |---|---|---|
-| `DATABASE_URL` | – | ex. `postgresql+psycopg://user:parola@host/db?sslmode=require` |
-| `SECRET_KEY` | – | cheia pentru tokenurile JWT |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | 720 | durata sesiunii de login |
-| `CORS_ORIGINS` | – | URL-uri suplimentare de frontend, separate prin virgulă |
-| `AUTO_MIGRATE` | true | migrări automate la pornire |
-| `SEED_IF_EMPTY` | true | date demo dacă baza e goală |
+| Terapeut | `/terapeut` | ședințele de azi și următoarele 14 zile; Copil sosit → Start (cronometru „10 min : 23 sec”) → Stop → Copil predat; preluare confirmată; grupuri |
+| Coordonator | `/coordonator` | panou: programări, ședințe active, terapeuți liberi, aprobări |
+| | `/coordonator/programari` | orarul pe zile, import Excel, adăugare (individual / grup), modificare, anulare, absență, plecare mai devreme |
+| | `/coordonator/live` | cine e în ședință, cine e programat dar nu a pornit, cine e liber; copiii; închiderea unei ședințe uitate |
+| | `/coordonator/aprobari` | preluări, start/stop rapid, porniri în afara orarului: aprobă, corectează (cu motiv), respinge; istoric |
+| | `/coordonator/planificare` | terapeut absent → redistribuire; probleme în orar → replanificare |
+| | `/coordonator/resurse` | normă, program, blocaje, copii compatibili, disponibilitatea copiilor, grupuri, perechi interzise, concedii |
+| Conducere | `/conducere`, `/conducere/live` | rapoarte (copil, terapeut, zi/săptămână/lună/an), export Excel, vedere live |
 
-## Teste
+## Scenariul demo (cerințele AAT)
 
-Rulează pe o bază Postgres separată, care **se golește**:
+1. **Coordonatorul încarcă un orar mic**: Programări → Încarcă orar → „Demo 10 copii”. În weekend alege
+   „O singură zi din Excel, pe o dată aleasă” (ex. vineri pe data de azi) – ziua se lucrează după programul de vineri.
+2. **Doi terapeuți deschid aplicația pe telefon** (ex. A.A. și L.), marchează „Copil sosit”, pornesc și
+   opresc ședințe; cronometrul arată minutele și secundele.
+3. **Coordonatorul vede actualizarea live** (Vedere live se actualizează imediat prin WebSocket).
+4. **Preluare cu ședința anterioară uitată deschisă**: primul terapeut nu apasă Stop; al doilea apasă Start →
+   „Ședința anterioară este încă deschisă” → confirmă și alege motivul → cazul apare la Aprobări.
+   **Grup de doi copii**: Programări → Adaugă programare → doi copii (ex. A.C. + A.S.) cu A.A. sau L.
+5. **Conducerea exportă datele** (Rapoarte → Exportă în Excel) și verifică minutele reale și numărul de ședințe.
+
+Demonstrația „Planner”: Planificare → L. lipsește miercuri → Previzualizează → Aplică.
+
+## Verificare
 
 ```bash
-TEST_DATABASE_URL=postgresql+psycopg://user@host/aat_test pytest -q
+npx tsc --noEmit && npm run lint && npm run build
 ```
-
-`tests/test_scenarii.py` acoperă scenariile din cerințe: import cu reguli demo, drepturi pe roluri,
-predare directă + ședință uitată deschisă (preluare confirmată, corecție cu istoric), părinte întârziat,
-anulare / absență, grup de doi copii, start/stop rapid în serie, demonstrația „Tracker” (A.S. vineri:
-90 min planificate, 70 reale), export Excel, demonstrația „Planner” (L. lipsește miercuri),
-disponibilitatea lui A.S. după 14:00, WebSocket live, plecare mai devreme, demo în weekend.
-
-## Ce face
-
-**Roluri** – Terapeut: orarul propriu, sosit/predat, start/stop. Coordonator: orarele tuturor, vedere live,
-modificări de program, aprobări, reguli. Conducere: vedere live + rapoarte și export.
-
-**Ședințe** (`/sessions`)
-- start doar pentru programările de azi; pornirea cu mult înainte / după interval cere confirmare și e semnalată;
-- un copil nu poate avea două ședințe active (index unic în DB); preluare confirmată cu motiv: ședința uitată
-  se închide, cea nouă pornește, cazul ajunge la coordonator;
-- grup aprobat: câte o ședință pe copil, start/stop împreună, o singură oră de activitate pentru terapeut;
-- semnalare automată: ședință sub 3 minute sau ≥ 3 opriri în 10 minute (start/stop rapid în serie);
-- coordonatorul poate închide o ședință uitată (cu motiv).
-
-**Sosit / predat** (`/children/{id}/arrived`, `/handed-over`) – întârzierea sosirii față de prima programare a
-zilei și întârzierea părintelui față de finalul ultimei ședințe; se păstrează separat de ora ședinței.
-
-**Programări** (`/appointments`) – creare (individual sau grup), mutare / scurtare / alt terapeut, anulare de
-familie sau de asociație, absență, plecare mai devreme. Programarea și terapeutul inițial rămân în istoric
-(`audit_log`). Toate verifică regulile de orar.
-
-**Reguli de orar** (`app/services/rules.py`) – relație copil–terapeut, programul terapeutului, intervalele
-blocate (celulele roșii din Excel), disponibilitatea copilului, concedii / zile nelucrătoare, suprapuneri,
-grupuri aprobate, perechi interzise, terapeuții permiși pe grup, zile lucrate după programul altei zile.
-
-**Aprobări** (`/exceptions`) – aprobă (opțional cu corecția orelor; ora înregistrată rămâne vizibilă),
-respinge (ședința nu se mai numără), istoric.
-
-**Live** (`/live`, `/ws/live`) – terapeuți: în ședință / programat dar nepornit / liber / în afara programului /
-concediu; copii: în ședință, în centru, predat, nesosit. După orice modificare serverul trimite
-`{"type": "live_changed"}` prin WebSocket.
-
-**Import Excel** (`/schedule/import`) – foaia „Demo 10 copii” (sau „Orar general”); moduri: toată luna
-(aceeași săptămână se repetă), o săptămână, o singură zi pe o dată aleasă. Celulele roșii = blocaje
-(textul din ele nu autorizează ședința), notațiile cu „?” și blocajele fără oră sunt semnalate pentru
-clarificare, ședințele imposibil de plasat sunt listate cu motivul.
-
-**Planificator** (`/planner`) – terapeut absent: mută ședințele doar la terapeuți compatibili, în
-intervale libere și neblocate (aceeași oră, apoi cea mai apropiată oră liberă); ce nu încape rămâne
-vizibil. Lista programărilor care încalcă regulile și replanificare automată.
-
-**Rapoarte** (`/reports/data`, `/reports/export.xlsx`, doar conducere) – filtrare pe copil, terapeut,
-perioadă; foi: Sumar, Terapeuți (normă, ore de activitate cu grupul numărat o dată), Copii, Ședințe
-(planificat vs. real, corecții, întârzieri, predări), Concedii și zile libere, De verificat.
-
-Documentația interactivă: `/docs`.
