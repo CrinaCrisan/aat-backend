@@ -5,6 +5,8 @@ from app.routers import sessions
 
 from app.routers import auth, schedule
 
+from app.routers import live
+
 app = FastAPI(title="AAT Backend")
 
 app.add_middleware(
@@ -28,3 +30,4 @@ def root():
 def health():
     return {"ok": True}
 
+app.include_router(live.router)
