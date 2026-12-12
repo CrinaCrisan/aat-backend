@@ -27,3 +27,4 @@ def start(body: StartIn, db: DB = Depends(get_db),
 def stop(session_id: int, db: DB = Depends(get_db),
          user: User = Depends(require_role(Role.TERAPEUT))):
     return out(service.stop(db, user, session_id))
+
