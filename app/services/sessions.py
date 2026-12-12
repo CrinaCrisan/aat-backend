@@ -18,7 +18,7 @@ def mark_done(db: DB, appointment_id: int | None):
         db.get(Appointment, appointment_id).status = AppointmentStatus.EFECTUAT
 
 
-def start(db: DB, user: User, appointment_id: int, takeover: bool, reason: str | None):
+def start_one(db: DB, user: User, appointment_id: int, takeover: bool, reason: str | None):
     appt = db.get(Appointment, appointment_id)
     if not appt or appt.therapist_id != user.id:
         raise HTTPException(404, "Programare inexistentă")
@@ -72,7 +72,7 @@ def start(db: DB, user: User, appointment_id: int, takeover: bool, reason: str |
         db.add(ExceptionCase(type=ExceptionType.PRELUARE_CONFIRMATA,
                              session_id=old.id, related_session_id=new.id,
                              reason=reason.strip(), created_by=user.id))
-    db.commit()
+    db.flush()
     return new
 
 
@@ -100,3 +100,22 @@ def stop(db: DB, user: User, session_id: int):
                              reason="Start/stop rapid"))
     db.commit()
     return s
+
+def start(db: DB, user: User, appointment_id: int, takeover: bool, reason: str | None):
+    first = start_one(db, user, appointment_id, takeover, reason)
+    if first.group_id:
+        appt = db.get(Appointment, appointment_id)
+        others = db.scalars(select(Appointment).where(
+            Appointment.group_id == appt.group_id,
+            Appointment.therapist_id == user.id,
+            Appointment.start_planned == appt.start_planned,
+            Appointment.status == AppointmentStatus.PLANIFICAT,
+            Appointment.id != appt.id)).all()
+        for other in others:
+            started = db.scalar(select(Session.id).where(
+                Session.appointment_id == other.id))
+            if not started:
+                start_one(db, user, other.id, takeover, reason)
+    db.commit()
+    return first
+
