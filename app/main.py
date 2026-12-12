@@ -31,3 +31,6 @@ def health():
     return {"ok": True}
 
 app.include_router(live.router)
+
+from app.routers import schedule_import
+app.include_router(schedule_import.router)
