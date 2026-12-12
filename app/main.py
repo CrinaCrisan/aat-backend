@@ -7,6 +7,8 @@ from app.routers import auth
 
 from app.routers import live
 
+from app.routers import ws
+
 app = FastAPI(title="AAT Backend")
 
 app.add_middleware(
@@ -30,3 +32,4 @@ def health():
     return {"ok": True}
 
 app.include_router(live.router)
+app.include_router(ws.router)
